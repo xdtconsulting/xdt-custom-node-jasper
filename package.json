@@ -1,39 +1,44 @@
 {
   "name": "node-jasper",
-  "version": "0.2.5",
-  "description": "JasperReports within Node.js",
+  "version": "0.3.0",
+  "description": "JasperReports within Node.js (modified for java-bridge and ARM64 support)",
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/agmoyano/node-jasper.git"
+    "url": "https://github.com/xdtconsulting/xdt-custom-node-jasper.git"
   },
   "keywords": [
     "jasper",
     "JasperReports",
-    "pdf"
+    "pdf",
+    "arm64",
+    "apple-silicon"
   ],
   "author": {
     "name": "Agustin Moyano"
   },
   "contributors": [
     {
-      "name": "Gonzalo Gaspar Viñas",
-      "email": "gonzalo.vinas@gmail.com",
+      "name": "Luis Maciel",
+      "email": "lparralesx@gmail.com",
       "url": ""
+    },
+    {
+      "name": "Modified for java-bridge support"
     }
   ],
   "license": "GPL",
   "bugs": {
-    "url": "https://github.com/agmoyano/node-jasper/issues"
+    "url": "https://github.com/xdtconsulting/xdt-custom-node-jasper/issues"
   },
-  "homepage": "https://github.com/agmoyano/node-jasper",
+  "homepage": "https://github.com/xdtconsulting/xdt-custom-node-jasper",
   "dependencies": {
-    "async": "^0.9.0",
-    "extend": "^1.3.0",
-    "java": "^0.12.1",
-    "temp": "^0.8.1"
+    "async": "^3.2.6",
+    "extend": "^3.0.2",
+    "java-bridge": "^2.8.0",
+    "temp": "^0.9.4"
   }
 }
