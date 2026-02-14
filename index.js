@@ -1,24 +1,24 @@
-var java=null,
-	fs = require('fs'),
-	path = require('path'),
-	extend = require('extend'),
-	util = require('util'),
-	temp = require('temp'),
-	async = require('async');
+var java = null,
+  fs = require("fs"),
+  path = require("path"),
+  extend = require("extend"),
+  util = require("util"),
+  temp = require("temp"),
+  async = require("async");
 
-var defaults = {reports:{}, drivers:{}, conns:{}, tmpPath: '/tmp'};
+var defaults = { reports: {}, drivers: {}, conns: {}, tmpPath: "/tmp" };
 
 function walk(dir, done) {
   var results = [];
-  fs.readdir(dir, function(err, list) {
+  fs.readdir(dir, function (err, list) {
     if (err) return done(err);
     var pending = list.length;
     if (!pending) return done(null, results);
-    list.forEach(function(file) {
+    list.forEach(function (file) {
       file = path.join(dir, file);
-      fs.stat(file, function(err, stat) {
+      fs.stat(file, function (err, stat) {
         if (stat && stat.isDirectory()) {
-          walk(file, function(err, res) {
+          walk(file, function (err, res) {
             results = results.concat(res);
             if (!--pending) done(null, results);
           });
@@ -29,7 +29,7 @@ function walk(dir, done) {
       });
     });
   });
-};
+}
 
 /*
  * options: {
@@ -68,76 +68,101 @@ function walk(dir, done) {
  * }
  */
 function jasper(options) {
-	if(options.javaInstance) {
-		java = options.javaInstance
-	} else {
-		java = require('java')
-	}
-	this.java = java;
-	if(options.java) {
-		if(util.isArray(options.java)) {
-			options.java.forEach(function(javaOption) {
-				java.options.push(javaOption);
-			});
-		}
-		if(typeof options.java == 'string') {
-			java.options.push(options.java);
-		}
-	}
-	var self = this;
-	self.parentPath = path.dirname(module.parent.filename);
-	var jrPath = path.resolve(self.parentPath, options.path||'.');
-	async.auto({
-		jrJars: function(cb) {
-			if(fs.statSync(path.join(jrPath, 'lib')).isDirectory() && fs.statSync(path.join(jrPath, 'dist')).isDirectory()) {
-				async.parallel([
-					function(cb) {
-						walk(path.join(jrPath, 'dist'), function(err, results) {
-							cb(err, results);
-						});
-					},
-					function(cb) {
-						walk(path.join(jrPath, 'lib'), function(err, results) {
-							cb(err, results);
-						});
-					}
-				], function(err, results) {
-					if(err) return cb(err);
-					var r = results.shift();
-					results.forEach(function(item) {
-						r = r.concat(item);
-					});
-					cb(null, r);
-				})
-			} else {
-				walk(jrPath, function(err, results) {
-					cb(err, results);
-				});
-			}
-		},
-		dirverJars: function(cb) {
-			var results = [];
-			if(options.drivers) {
-				for(var i in options.drivers) {
-					results.push(path.resolve(self.parentPath, options.drivers[i].path));
-				}
-			}
-			cb(null, results);
-		},
-		loadJars: ['jrJars', 'dirverJars', function(cb, jars) {
-			jars.jrJars.concat(jars.dirverJars).forEach(function(file) {
-				if(path.extname(file) == '.jar') {
-					java.classpath.push(file)
-				}
-			});
-			cb();
-		}],
-		debug: ['loadJars', function(cb) {
-			if(!options.debug) options.debug = 'off';
-			var levels = ['ALL', 'TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR', 'FATAL', 'OFF'];
-			if(levels.indexOf((options.debug+'').toUpperCase()) == -1) options.debug = 'DEBUG';
+  if (options.javaInstance) {
+    java = options.javaInstance;
+  } else {
+    java = require("java");
+  }
+  this.java = java;
+  if (options.java) {
+    if (util.isArray(options.java)) {
+      options.java.forEach(function (javaOption) {
+        java.options.push(javaOption);
+      });
+    }
+    if (typeof options.java == "string") {
+      java.options.push(options.java);
+    }
+  }
+  var self = this;
+  self.parentPath = path.dirname(module.parent.filename);
+  var jrPath = path.resolve(self.parentPath, options.path || ".");
+  async.auto(
+    {
+      jrJars: function (cb) {
+        if (
+          fs.statSync(path.join(jrPath, "lib")).isDirectory() &&
+          fs.statSync(path.join(jrPath, "dist")).isDirectory()
+        ) {
+          async.parallel(
+            [
+              function (cb) {
+                walk(path.join(jrPath, "dist"), function (err, results) {
+                  cb(err, results);
+                });
+              },
+              function (cb) {
+                walk(path.join(jrPath, "lib"), function (err, results) {
+                  cb(err, results);
+                });
+              },
+            ],
+            function (err, results) {
+              if (err) return cb(err);
+              var r = results.shift();
+              results.forEach(function (item) {
+                r = r.concat(item);
+              });
+              cb(null, r);
+            },
+          );
+        } else {
+          walk(jrPath, function (err, results) {
+            cb(err, results);
+          });
+        }
+      },
+      dirverJars: function (cb) {
+        var results = [];
+        if (options.drivers) {
+          for (var i in options.drivers) {
+            results.push(
+              path.resolve(self.parentPath, options.drivers[i].path),
+            );
+          }
+        }
+        cb(null, results);
+      },
+      loadJars: [
+        "jrJars",
+        "dirverJars",
+        function (cb, jars) {
+          jars.jrJars.concat(jars.dirverJars).forEach(function (file) {
+            if (path.extname(file) == ".jar") {
+              java.classpath.push(file);
+            }
+          });
+          cb();
+        },
+      ],
+      debug: [
+        "loadJars",
+        function (cb) {
+          if (!options.debug) options.debug = "off";
+          var levels = [
+            "ALL",
+            "TRACE",
+            "DEBUG",
+            "INFO",
+            "WARN",
+            "ERROR",
+            "FATAL",
+            "OFF",
+          ];
+          if (levels.indexOf((options.debug + "").toUpperCase()) == -1)
+            options.debug = "DEBUG";
 
-			/*
+          /*
 			commented because in java 1.8 this causes
 
 			#
@@ -153,7 +178,7 @@ function jasper(options) {
 			# C  [nodejavabridge_bindings.node+0x20ac2]  javaGetEnv(JavaVM_*, _jobject*)+0xa2
 			*/
 
-			/*
+          /*
 			var appender  = java.newInstanceSync('org.apache.log4j.ConsoleAppender');
 			var pattern = java.newInstanceSync('org.apache.log4j.PatternLayout', "%d [%p|%c|%C{1}] %m%n");
 			appender.setLayout(pattern);
@@ -162,56 +187,101 @@ function jasper(options) {
 			var root = java.callStaticMethodSync("org.apache.log4j.Logger", "getRootLogger");
 			root.addAppender(appender);
 			*/
-			cb();
-		}],
-		loadClass: ['loadJars', function(cb) {
-			var cl = java.callStaticMethodSync("java.lang.ClassLoader","getSystemClassLoader")
-			for(var i in options.drivers) {
-				cl.loadClassSync(options.drivers[i].class).newInstanceSync();
-			}
-			cb();
-		}],
-		imports: ['loadClass', function(cb) {
-			self.dm = java.import('java.sql.DriverManager');
-			self.jreds = java.import('net.sf.jasperreports.engine.JREmptyDataSource');
-			self.jrjsonef = java.import('net.sf.jasperreports.engine.data.JsonDataSource');
-			self.jbais = java.import('java.io.ByteArrayInputStream');
-			self.jcm = java.import('net.sf.jasperreports.engine.JasperCompileManager');
-			self.hm = java.import('java.util.HashMap');
-			self.jfm = java.import('net.sf.jasperreports.engine.JasperFillManager');
-			self.jem = java.import('net.sf.jasperreports.engine.JasperExportManager');
-			self.loc = java.import('java.util.Locale');
+          cb();
+        },
+      ],
+      loadClass: [
+        "loadJars",
+        function (cb) {
+          var cl = java.callStaticMethodSync(
+            "java.lang.ClassLoader",
+            "getSystemClassLoader",
+          );
+          for (var i in options.drivers) {
+            cl.loadClassSync(options.drivers[i].class).newInstanceSync();
+          }
+          cb();
+        },
+      ],
+      imports: [
+        "loadClass",
+        function (cb) {
+          self.dm = java.import("java.sql.DriverManager");
+          self.jreds = java.import(
+            "net.sf.jasperreports.engine.JREmptyDataSource",
+          );
+          self.jrjsonef = java.import(
+            "net.sf.jasperreports.engine.data.JsonDataSource",
+          );
+          self.jbais = java.import("java.io.ByteArrayInputStream");
+          self.jcm = java.import(
+            "net.sf.jasperreports.engine.JasperCompileManager",
+          );
+          self.hm = java.import("java.util.HashMap");
+          self.jfm = java.import(
+            "net.sf.jasperreports.engine.JasperFillManager",
+          );
+          self.jem = java.import(
+            "net.sf.jasperreports.engine.JasperExportManager",
+          );
+          self.loc = java.import("java.util.Locale");
+          self.JRXlsxExporter = java.import(
+            "net.sf.jasperreports.engine.export.ooxml.JRXlsxExporter",
+          );
+          self.JRDocxExporter = java.import(
+            "net.sf.jasperreports.engine.export.ooxml.JRDocxExporter",
+          );
+          self.JRCsvExporter = java.import(
+            "net.sf.jasperreports.engine.export.JRCsvExporter",
+          );
+          self.JRExporterParameter = java.import(
+            "net.sf.jasperreports.engine.JRExporterParameter",
+          );
+          self.JRXlsExporter = java.import(
+            "net.sf.jasperreports.engine.export.JRXlsExporter",
+          );
+          cb();
+        },
+      ],
+    },
+    function () {
+      if (self.ready) {
+        self.ready();
+      }
+    },
+  );
 
-			cb();
-		}]
-
-	}, function() {
-	    if(self.ready) {
-	        self.ready();
-	    }
-	});
-
-	delete options.path;
-	extend(self, defaults, options);
+  delete options.path;
+  extend(self, defaults, options);
 }
 
-jasper.prototype.ready = function(f) {
-    var self = this;
-    self.ready = f;
+jasper.prototype.ready = function (f) {
+  var self = this;
+  self.ready = f;
 };
 
 /*
  * name = Report Name
  * def = Report Definition
  */
-jasper.prototype.add = function(name, def) {
-	this.reports[name] = def;
-}
+jasper.prototype.add = function (name, def) {
+  this.reports[name] = def;
+};
 
-jasper.prototype.pdf = function(report) {
-  return this.export(report, 'pdf');
-}
+jasper.prototype.pdf = function (report) {
+  return this.export(report, "pdf");
+};
 
+jasper.prototype.xlsx = function (report) {
+  return this.export(report, "xlsx");
+};
+
+jasper.prototype.docx = function (report) {
+  return this.export(report, "docx");
+};
+jasper.prototype.csv = function (report) {
+  return this.export(report, "csv");
+};
 /*
  * report can be of any of the following types:
  * _ A string that represents report's name. No data is supplied.. defaultConn will be applied to get data with reports internal query.
@@ -228,132 +298,235 @@ jasper.prototype.pdf = function(report) {
  */
 
 var validConnections = {};
-jasper.prototype.export = function(report, type) {
+jasper.prototype.export = function (report, type) {
+  var self = this;
 
-	var self = this;
+  if (!type) return;
 
-	if(!type) return;
+  type = type.charAt(0).toUpperCase() + type.toLowerCase().slice(1);
 
-	type = type.charAt(0).toUpperCase()+type.toLowerCase().slice(1);
+  var processReport = function (report) {
+    if (typeof report == "string") {
+      return [extend({}, self.reports[report])];
+    } else if (util.isArray(report)) {
+      var ret = [];
+      report.forEach(function (i) {
+        ret = ret.concat(processReport(i));
+      });
+      return ret;
+    } else if (typeof report == "function") {
+      return processReport(report());
+    } else if (typeof report == "object") {
+      if (report.data || report.override) {
+        var reps = processReport(report.report);
+        return reps.map(function (i) {
+          if (report.override) {
+            extend(i, report.override);
+          }
+          i.data = report.data;
+          i.dataset = report.dataset;
+          i.query = report.query;
+          return i;
+        });
+      } else {
+        return [report];
+      }
+    }
+  };
 
-	var processReport = function(report) {
-		if(typeof report == 'string') {
-			return [extend({},self.reports[report])];
-		} else if(util.isArray(report)) {
-			var ret = [];
-			report.forEach(function(i) {
-				ret = ret.concat(processReport(i));
-			});
-			return ret;
-		} else if(typeof report == 'function') {
-			return processReport(report());
-		} else if(typeof report == 'object') {
-			if(report.data||report.override) {
-				var reps = processReport(report.report);
-				return reps.map(function(i) {
-					if(report.override) {
-						extend(i, report.override);
-					}
-					i.data = report.data;
-					i.dataset = report.dataset;
-					i.query = report.query;
-					return i;
-				})
-			} else {
-				return [report];
-			}
-		}
-	};
+  var processConn = function (conn, item) {
+    if (conn == "in_memory_json") {
+      var jsonString = JSON.stringify(item.dataset);
 
-	var processConn = function(conn, item) {
-		if(conn == 'in_memory_json') {
-			var jsonString = JSON.stringify(item.dataset);
+      var byteArray = [];
+      var buffer = Buffer(jsonString);
+      for (var i = 0; i < buffer.length; i++) {
+        byteArray.push(buffer[i]);
+      }
+      byteArray = java.newArray("byte", byteArray);
 
-			var byteArray = [];
-			var buffer = Buffer(jsonString);
-			for (var i = 0; i < buffer.length; i++) {
-				byteArray.push(buffer[i]);
-			}
-			byteArray = java.newArray('byte', byteArray);
+      return new self.jrjsonef(new self.jbais(byteArray), item.query || "");
+    } else if (typeof conn == "string") {
+      conn = self.conns[conn];
+    } else if (typeof conn == "function") {
+      conn = conn();
+    } else if (conn !== false && self.defaultConn) {
+      conn = self.conns[self.defaultConn];
+    }
 
-			return new self.jrjsonef(new self.jbais(byteArray), item.query || '');
-		}else if(typeof conn == 'string') {
-			conn = self.conns[conn];
-		} else if (typeof conn == 'function') {
-			conn = conn();
-		} else if(conn !== false && self.defaultConn) {
-			conn = self.conns[self.defaultConn];
-		}
+    if (conn) {
+      if (typeof conn.driver == "string") {
+        conn.driver = self.drivers[conn.driver];
+      }
+      var connStr = conn.jdbc
+        ? conn.jdbc
+        : "jdbc:" +
+          conn.driver.type +
+          "://" +
+          conn.host +
+          ":" +
+          conn.port +
+          "/" +
+          conn.dbname;
 
-		if(conn) {
-			if(typeof conn.driver == 'string') {
-				conn.driver = self.drivers[conn.driver];
-			}
-			var connStr = conn.jdbc?conn.jdbc:'jdbc:'+conn.driver.type+'://'+conn.host+':'+conn.port+'/'+conn.dbname;
+      if (
+        !validConnections[connStr] ||
+        !validConnections[connStr].isValidSync(conn.validationTimeout || 1)
+      ) {
+        validConnections[connStr] = self.dm.getConnectionSync(
+          connStr,
+          conn.user,
+          conn.pass,
+        );
+      }
+      return validConnections[connStr];
+    } else {
+      return new self.jreds();
+    }
+  };
 
-			if(!validConnections[connStr] || !validConnections[connStr].isValidSync(conn.validationTimeout || 1)){
-				validConnections[connStr] = self.dm.getConnectionSync(connStr, conn.user, conn.pass);
-			}
-			return validConnections[connStr];
-		} else {
+  var parseLocale = function (localeString) {
+    var tokens = localeString.split(/[_|-]/);
 
-			return new self.jreds();
+    if (tokens.length > 1) {
+      return self.loc(tokens[0], tokens[1]);
+    } else {
+      return self.loc(tokens[0]);
+    }
+  };
 
-		}
+  var reports = processReport(report);
+  var prints = [];
+  reports.forEach(function (item) {
+    if (!item.jasper && item.jrxml) {
+      item.jasper = self.compileSync(item.jrxml, self.tmpPath);
+    }
 
-	};
+    if (item.jasper) {
+      var data = null;
+      if (item.data) {
+        data = new self.hm();
+        for (var j in item.data) {
+          if (j === "REPORT_LOCALE") {
+            item.data[j] = parseLocale(item.data[j]);
+          }
+          data.putSync(j, item.data[j]);
+        }
+      }
+      var conn = processConn(item.conn, item);
 
-	var parseLocale = function (localeString) {
-		var tokens = localeString.split(/[_|-]/);
-
-		if (tokens.length > 1) {
-			return self.loc(tokens[0], tokens[1]);
-		}
-		else {
-			return self.loc(tokens[0]);
-		}
-	}
-
-	var reports = processReport(report);
-	var prints = [];
-	reports.forEach(function(item) {
-		if(!item.jasper && item.jrxml) {
-			item.jasper = self.compileSync(item.jrxml, self.tmpPath);
-		}
-
-		if(item.jasper) {
-			var data = null;
-			if(item.data) {
-				data = new self.hm();
-				for(var j in item.data) {
-					if (j === 'REPORT_LOCALE') {
-						item.data[j] = parseLocale(item.data[j]);
-					}
-					data.putSync(j, item.data[j])
-				}
-			}
-
-			var conn = processConn(item.conn, item);
-			var p = self.jfm.fillReportSync(path.resolve(self.parentPath,item.jasper), data, conn);
-			prints.push(p);
-		}
-	});
-	if(prints.length) {
-		var master = prints.shift();
-		prints.forEach(function(p) {
-			var s = p.getPagesSync().sizeSync();
-			for(var j = 0; j < s; j++) {
-				master.addPageSync(p.getPagesSync().getSync(j));
-			}
-		});
-		var tempName = temp.path({suffix: '.pdf'});
-		self.jem['exportReportTo'+type+'FileSync'](master, tempName);
-		var exp = fs.readFileSync(tempName);
-		fs.unlinkSync(tempName);
-		return exp;
-	}
-	return '';
-}
+      var p;
+      if (type === "Xlsx" || type === "Docx" || type === "Csv") {
+        p = self.jfm.fillReportToFileSync(
+          path.resolve(self.parentPath, item.jasper),
+          data,
+          conn,
+        );
+      } else if (type === "Pdf") {
+        p = self.jfm.fillReportSync(
+          path.resolve(self.parentPath, item.jasper),
+          data,
+          conn,
+        );
+      }
+      //var p = self.jfm.fillReportSync(path.resolve(self.parentPath,item.jasper), data, conn);
+      prints.push(p);
+    }
+  });
+  if (prints.length) {
+    var master = prints.shift();
+    prints.forEach(function (p) {
+      var s = p.getPagesSync().sizeSync();
+      for (var j = 0; j < s; j++) {
+        master.addPageSync(p.getPagesSync().getSync(j));
+      }
+    });
+    var tempName;
+    if (type === "Xlsx") {
+      tempName = temp.path({ suffix: ".xlsx" });
+      var jrxlsxExporter = new self.JRXlsxExporter();
+      jrxlsxExporter.setParameterSync(
+        self.JRExporterParameter.INPUT_FILE_NAME,
+        master,
+      );
+      jrxlsxExporter.setParameterSync(
+        self.JRExporterParameter.OUTPUT_FILE_NAME,
+        tempName,
+      );
+      jrxlsxExporter.setParameterSync(
+        self.JRExporterParameter.IS_ONE_PAGE_PER_SHEET,
+        Boolean.FALSE,
+      );
+      jrxlsxExporter.setParameterSync(
+        self.JRExporterParameter.IS_REMOVE_EMPTY_SPACE_BETWEEN_ROWS,
+        Boolean.TRUE,
+      );
+      jrxlsxExporter.setParameterSync(
+        self.JRExporterParameter.IS_WHITE_PAGE_BACKGROUND,
+        Boolean.FALSE,
+      );
+      // CLAVE para que salgan las imágenes:
+      jrxlsxExporter.setParameterSync(
+        self.JRExporterParameter.IS_IGNORE_GRAPHICS,
+        Boolean.FALSE,
+      );
+      jrxlsxExporter.exportReportSync();
+      fs.unlinkSync(master);
+    } else if (type === "Docx") {
+      tempName = temp.path({ suffix: ".docx" });
+      var jrdocxExporter = new self.JRDocxExporter();
+      jrdocxExporter.setParameterSync(
+        self.JRExporterParameter.INPUT_FILE_NAME,
+        master,
+      );
+      jrdocxExporter.setParameterSync(
+        self.JRExporterParameter.OUTPUT_FILE_NAME,
+        tempName,
+      );
+      jrdocxExporter.setParameterSync(
+        self.JRExporterParameter.FLEXIBLE_ROW_HEIGHT,
+        Boolean.TRUE,
+      );
+      jrdocxExporter.setParameterSync(
+        self.JRExporterParameter.FRAMES_AS_NESTED_TABLES,
+        Boolean.FALSE,
+      );
+      jrdocxExporter.setParameterSync(
+        self.JRExporterParameter.WRAP_TEXT,
+        Boolean.TRUE,
+      );
+      jrdocxExporter.setParameterSync(
+        self.JRExporterParameter.IS_PAGINATED,
+        Boolean.FALSE,
+      );
+      jrdocxExporter.exportReportSync();
+      fs.unlinkSync(master);
+    } else if (type === "Csv") {
+      tempName = temp.path({ suffix: ".csv" });
+      var jrcsvExporter = new self.JRCsvExporter();
+      jrcsvExporter.setParameterSync(
+        self.JRExporterParameter.INPUT_FILE_NAME,
+        master,
+      );
+      jrcsvExporter.setParameterSync(
+        self.JRExporterParameter.OUTPUT_FILE_NAME,
+        tempName,
+      );
+      jrcsvExporter.exportReportSync();
+      fs.unlinkSync(master);
+    } else if (type === "Pdf") {
+      tempName = temp.path({ suffix: ".pdf" });
+      self.jem["exportReportTo" + type + "FileSync"](master, tempName);
+      var exp = fs.readFileSync(tempName);
+      fs.unlinkSync(tempName);
+      return exp;
+    }
+    var exp = fs.readFileSync(tempName);
+    fs.unlinkSync(tempName);
+    return exp;
+  }
+  return "";
+};
 
 /*
  * compiles all reports added to the reports definition collection with a jrxml file specified
@@ -362,14 +535,14 @@ jasper.prototype.export = function(report, type) {
  *
  */
 jasper.prototype.compileAllSync = function (dstFolder) {
-	var self = this;
-    for (var name in self.reports) {
-        var report = self.reports[name];
-        if (report.jrxml) {
-            report.jasper = self.compileSync(report.jrxml, dstFolder || self.tmpPath);
-        }
-	}
-}
+  var self = this;
+  for (var name in self.reports) {
+    var report = self.reports[name];
+    if (report.jrxml) {
+      report.jasper = self.compileSync(report.jrxml, dstFolder || self.tmpPath);
+    }
+  }
+};
 
 /*
  * compiles a jrxml report file to a jasper file with the same name
@@ -380,26 +553,30 @@ jasper.prototype.compileAllSync = function (dstFolder) {
  *
  */
 jasper.prototype.compileSync = function (jrxmlFile, dstFolder) {
-	var self = this;
-    var name = path.basename(jrxmlFile, '.jrxml');
-    var file = path.join(dstFolder || self.tmpPath, name + '.jasper');
-    java.callStaticMethodSync(
-        "net.sf.jasperreports.engine.JasperCompileManager",
-        "compileReportToFile",
-        path.resolve(self.parentPath, jrxmlFile), file
-    );
-    return file;
+  var self = this;
+  var name = path.basename(jrxmlFile, ".jrxml");
+  var file = path.join(dstFolder || self.tmpPath, name + ".jasper");
+  java.callStaticMethodSync(
+    "net.sf.jasperreports.engine.JasperCompileManager",
+    "compileReportToFile",
+    path.resolve(self.parentPath, jrxmlFile),
+    file,
+  );
+  return file;
 };
 
-jasper.prototype.toJsonDataSource = function (dataset,query) {
-	var self = this;
-	var jsonString = JSON.stringify(dataset);
-	var byteArray = java.newArray('byte', jsonString.split('').map(function(c, i) {
-		return java.newByte(jsonString.charCodeAt(i));
-	}));
-	return new self.jrjsonef(new self.jbais(byteArray), query || '');
-}
+jasper.prototype.toJsonDataSource = function (dataset, query) {
+  var self = this;
+  var jsonString = JSON.stringify(dataset);
+  var byteArray = java.newArray(
+    "byte",
+    jsonString.split("").map(function (c, i) {
+      return java.newByte(jsonString.charCodeAt(i));
+    }),
+  );
+  return new self.jrjsonef(new self.jbais(byteArray), query || "");
+};
 
-module.exports = function(options) {
-	return new jasper(options)
+module.exports = function (options) {
+  return new jasper(options);
 };
